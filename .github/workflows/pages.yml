@@ -1,0 +1,86 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Fetch
+        env:
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git clone --depth=1 --filter=blob:none --no-checkout "https://github.com/${REPOSITORY}.git" .
+          git config core.sparseCheckout true
+          git config core.sparseCheckoutCone false
+          cat > .git/info/sparse-checkout <<'EOF'
+          /*
+          !/public/*
+          /public/assets/
+          /public/browserconfig.xml
+          /public/embed.html
+          /public/snapshot.html
+          /public/site.webmanifest
+          /public/site_apple.webmanifest
+          /public/version
+          EOF
+          git fetch --depth=1 origin "$SHA"
+          git checkout --detach FETCH_HEAD
+          git submodule update --init --depth=1 src/opus-recorder
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.16.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Build site
+        run: |
+          pnpm run generate-changelog
+          pnpm exec vite build --base="${BASE_PATH}/" --sourcemap=false
+          mkdir -p dist/assets
+          cp -a public/assets/. dist/assets/
+          cp public/browserconfig.xml public/embed.html public/snapshot.html public/site.webmanifest public/site_apple.webmanifest public/version dist/
+          cp -a public/changelogs dist/changelogs
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
