@@ -73,6 +73,8 @@ export default class AppPromoManager extends AppManager {
   }
 
   public async getPromoData(force = false): Promise<MyPromoData> {
+    return {pendingSuggestions: [], dismissedSuggestions: []};
+
     if(force && this.promoDataLoaded) {
       this.setPromoData(this.promoData);
     }

@@ -1648,7 +1648,9 @@ export class AppChatsManager extends AppManager {
     });
   }
 
-  public getSponsoredPeers(q: string) {
+  public getSponsoredPeers(q: string): Promise<MySponsoredPeer[]> {
+    return Promise.resolve([]);
+
     return this.apiManager.invokeApiSingleProcess({
       method: 'contacts.getSponsoredPeers',
       params: {q},

@@ -16336,6 +16336,8 @@ export class AppMessagesManager extends AppManager {
   }
 
   public async getSponsoredMessage(peerId: PeerId): Promise<MessagesSponsoredMessages> {
+    return {_: 'messages.sponsoredMessagesEmpty'};
+
     // return Promise.resolve({
     //   '_': 'messages.sponsoredMessages',
     //   'posts_between': 5,
