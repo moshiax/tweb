@@ -17,7 +17,7 @@ import webPushApiManager from '@lib/webPushApiManager';
 import telegramMeWebManager from '@lib/telegramMeWebManager';
 import pause from '@helpers/schedulers/pause';
 import ENVIRONMENT from '@environment/index';
-import loadStateForAllAccountsOnce from '@appManagers/utils/state/loadState';
+import loadStateForAllAccountsOnce, {loadStateForAccountOnce} from '@appManagers/utils/state/loadState';
 import opusDecodeController, {getReceivedOpusMaxSize} from '@lib/opusDecodeController';
 import MTProtoMessagePort, {ThreadedWorkerEvents} from '@lib/mainWorker/mainMessagePort';
 import cryptoMessagePort from '@lib/crypto/cryptoMessagePort';
@@ -48,6 +48,7 @@ import getObjectKeysAndSort from '@helpers/object/getObjectKeysAndSort';
 import {reconcilePeer, reconcilePeers, resetPeers} from '@stores/peers';
 import {getCurrentAccount, setCurrentAccount} from '@lib/accounts/getCurrentAccount';
 import {ActiveAccountNumber} from '@lib/accounts/types';
+import {ACCOUNT_NUMBERS} from '@lib/accounts/constants';
 import {createProxiedManagersForAccount, getAccountManagers, getOtherAccountManagers} from '@lib/getProxiedManagers';
 import {takesCallEvent} from '@lib/calls/callAccount';
 import noop from '@helpers/noop';
@@ -1248,7 +1249,7 @@ class ApiManagerProxy extends MTProtoMessagePort {
   }
 
   public async loadAllStates() {
-    const loadedStates = await loadStateForAllAccountsOnce();
+    const loadedStates = await loadStateForAllAccountsOnce(getCurrentAccount());
 
     this.dispatchUserAuth();
 
@@ -1262,6 +1263,11 @@ class ApiManagerProxy extends MTProtoMessagePort {
     this.settingsUpdatesBeforeLoad = undefined;
 
     return loadedStates;
+  }
+
+  public async loadAccountState(accountNumber: ActiveAccountNumber) {
+    const state = await loadStateForAccountOnce(accountNumber);
+    return this.invoke('state', {...state, accountNumber});
   }
 
   private async dispatchUserAuth(single?: boolean, accountData?: Awaited<ReturnType<typeof AccountController.get>>) {
@@ -1343,11 +1349,12 @@ class ApiManagerProxy extends MTProtoMessagePort {
 
   public sendAllStates(loadedStates: Awaited<ReturnType<ApiManagerProxy['loadAllStates']>>) {
     const promises: Promise<any>[] = [];
-    for(let i = 1; i <= 4; i++) {
-      const state = loadedStates[i as ActiveAccountNumber];
+    for(const accountNumber of ACCOUNT_NUMBERS) {
+      const state = loadedStates[accountNumber];
+      if(!state) continue;
       const promise = this.invoke('state', {
         ...state,
-        accountNumber: i as ActiveAccountNumber
+        accountNumber
       });
 
       promises.push(promise);

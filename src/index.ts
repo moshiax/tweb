@@ -602,7 +602,7 @@ if(import.meta.env.DEV || import.meta.env.VITE_PREVIEW) {
   appChatBackground.attach();
   appChatBackground.setBackground({transition: 'instant'});
 
-  let authState = stateResult.state.authState;
+  let authState: AuthState = stateResult.state.authState;
 
   const hash = location.hash;
   const splitted = hash.split('?');

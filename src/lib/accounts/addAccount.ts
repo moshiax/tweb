@@ -165,8 +165,9 @@ export default async function addAccount(accountNumber: ActiveAccountNumber) {
   });
 
   try {
+    const loadingState = hotReloadGuard.apiManagerProxy.loadAccountState(accountNumber);
     const [state, {mountAuthFlow}] = await Promise.all([
-      managers.appStateManager.getState(),
+      loadingState.then(() => managers.appStateManager.getState()),
       import('@/pages/mountAuthFlow'),
       hideApp()
     ]);

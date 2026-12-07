@@ -37,12 +37,12 @@ import {AppStoragesManager} from '@appManagers/appStoragesManager';
 import commonStateStorage from '@lib/commonStateStorage';
 import CacheStorageController from '@lib/files/cacheStorage';
 import {AccountSessionData, ActiveAccountNumber} from '@lib/accounts/types';
+import {ACCOUNT_NUMBERS} from '@lib/accounts/constants';
 import makeError from '@helpers/makeError';
 import EncryptedStorageLayer from '@lib/encryptedStorageLayer';
 import {getCommonDatabaseState} from '@config/databases/state';
 import {saveEncryptionKeyForHandoff} from '@lib/passcode/keyHandoff';
 import {isStoppedByPasscodeChange, whilePasscodeStays, whileShiftingSlots} from '@config/broadcastChannel';
-import {ACCOUNT_NUMBERS} from '@lib/accounts/constants';
 import DeferredIsUsingPasscode from '@lib/passcode/deferredIsUsingPasscode';
 import {MTAuthKey} from '@lib/mtproto/authKey';
 import TempAuthKeys, {StoredTempAuthKey} from '@lib/mtproto/tempAuthKeys';
@@ -617,7 +617,7 @@ export class ApiManager extends ApiManagerMethods {
   }
 
   public static async forceLogOutAll() {
-    const clearAllStoresPromises = ([1, 2, 3, 4] as ActiveAccountNumber[])
+    const clearAllStoresPromises = ACCOUNT_NUMBERS
     .map(accountNumber => AppStoragesManager.clearAllStoresForAccount(accountNumber));
 
     await Promise.all([

@@ -13,6 +13,7 @@ import AccountController from '@lib/accounts/accountController';
 import commonStateStorage from '@lib/commonStateStorage';
 import I18n, {i18n} from '@lib/langPack';
 import {usePasscodeActions} from '@lib/passcode/actions';
+import {DEBUG} from '@config/debug';
 import {MAX_PASSCODE_LENGTH} from '@lib/passcode/constants';
 import {useLockScreenHotReloadGuard} from '@lib/solidjs/hotReloadGuard';
 import ChatBackgroundGradientRenderer from '@components/chat/gradientRenderer';
@@ -162,12 +163,15 @@ const PasscodeLockScreen: Component<{
     if(isSubmiting) return;
 
     isSubmiting = true;
+    const startedAt = performance.now();
 
     try {
       if(!(await canAttempt())) {
         store.tooManyAttempts = true;
       } else if(canSubmit() && await isMyPasscode(store.passcode)) {
+        if(DEBUG) console.debug(`[PASSCODE] submit through verification: ${(performance.now() - startedAt).toFixed(1)}ms`);
         await unlockWithPasscode(store.passcode);
+        if(DEBUG) console.debug(`[PASSCODE] submit through key handoff: ${(performance.now() - startedAt).toFixed(1)}ms`);
         props.onUnlock();
       } else {
         attempts ++;

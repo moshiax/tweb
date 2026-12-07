@@ -1,7 +1,7 @@
 import {DcAuthKey, DcServerSalt, TrueDcId} from '@types';
 import type {StoredTempAuthKey} from '@lib/mtproto/tempAuthKeys';
 
-export type ActiveAccountNumber = 1 | 2 | 3 | 4;
+export type ActiveAccountNumber = number;
 
 /**
  * Who the account is, the way Web A keeps it in the same slot (`account${n}`) for its menu of accounts -

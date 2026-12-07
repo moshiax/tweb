@@ -168,16 +168,16 @@ port.addMultipleEventsListeners({
 
     log('got state', accountNumber, state, pushedKeys);
 
-    const appStateManager = appManagersManager.stateManagersByAccount[accountNumber];
+    const appStateManager = appManagersManager.getStateManager(accountNumber);
     appStateManager.userId = userId;
     appStateManager.newVersion = newVersion;
     appStateManager.oldVersion = oldVersion;
 
     // * a tab that knows of a new version the account's updates started without (the tab that started them could
     // * not read the state, or came first with nothing new): the version's message comes now
-    if(newVersion) {
-      callbackify(appManagersManager.getManagersByAccount(), (managers) => {
-        managers[accountNumber]?.apiUpdatesManager.deliverChangelog();
+    if(newVersion && userId) {
+      callbackify(appManagersManager.getManagersByAccount(), (managersByAccount) => {
+        managersByAccount[accountNumber]?.apiUpdatesManager.deliverChangelog();
       });
     }
 
@@ -231,8 +231,8 @@ port.addMultipleEventsListeners({
 
   // * the snapshots travel the same port ahead of the reply, so they are in place when it resolves
   mirrorAll: ({accountNumber}, source) => {
-    return callbackify(appManagersManager.getManagersByAccount(), (managers) => {
-      mirrorAccountTo(managers[accountNumber], source);
+    return callbackify(appManagersManager.getManagersForAccount(accountNumber), (managers) => {
+      mirrorAccountTo(managers, source);
     });
   },
 
@@ -290,7 +290,7 @@ port.addMultipleEventsListeners({
     // * after it (`selfTerminate`)
     const setIsUsingPasscode = () => commonStateStorage.turnPasscode(
       payload.isUsingPasscode,
-      () => appManagersManager.stateManagersByAccount[payload.accountNumber].setByKey(PASSCODE_ENABLED_KEY, payload.isUsingPasscode)
+      () => appManagersManager.getStateManager(payload.accountNumber).setByKey(PASSCODE_ENABLED_KEY, payload.isUsingPasscode)
     );
 
     await whileChangingPasscode(async() => {

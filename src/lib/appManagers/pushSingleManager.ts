@@ -99,11 +99,11 @@ export class PushSingleManager {
       managers: typeof managersByAccount[keyof typeof managersByAccount]
     }[] = [];
 
-    Object.values(managersByAccount).forEach((managers, idx) => {
+    Object.entries(managersByAccount).forEach(([accountNumber, managers]) => {
       const peerId = managers.appPeersManager.peerId;
       if(!!peerId) {
         out.push({
-          accountNumber: idx + 1 as ActiveAccountNumber,
+          accountNumber: Number(accountNumber) as ActiveAccountNumber,
           userId: peerId.toUserId(),
           managers
         });

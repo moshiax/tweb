@@ -11,6 +11,7 @@ import {recordPromiseBound} from '@helpers/recordPromise';
 import {StoragesResults} from '@appManagers/utils/storages/loadStorages';
 import {LogTypes, logger} from '@lib/logger';
 import {AccountSessionData, ActiveAccountNumber} from '@lib/accounts/types';
+import {ACCOUNT_NUMBERS} from '@lib/accounts/constants';
 import StateStorage from '@lib/stateStorage';
 import AccountController from '@lib/accounts/accountController';
 import getAuthKeyFingerprint from '@lib/accounts/authKeyFingerprint';
@@ -358,6 +359,10 @@ async function loadStateForAccount(accountNumber: ActiveAccountNumber): Promise<
   };
 }
 
+export function loadStateForAccountOnce(accountNumber: ActiveAccountNumber) {
+  return whilePasscodeStays(() => loadStateForAccount(accountNumber));
+}
+
 async function loadOldState(): Promise<LoadStateResult> {
   const log = logger('STATE-LOADER');
   const stateStorage = new StateStorage('old');
@@ -557,7 +562,7 @@ function moveAiSendStylesToAccounts(loaded: LoadStateResult[]) {
   for(const key in kept) {
     // * its key begins with the account's user (getAiSendStyleKey)
     const account = loaded.find(({userId}) => userId && key.startsWith(userId + ':'));
-    if(account?.unreadable) {
+    if(!account || account.unreadable) {
       waiting[key] = kept[key];
     } else if(account && account.state.aiSendStyles[key] === undefined) { // * what the state keeps already is newer
       account.state.aiSendStyles[key] = kept[key];
@@ -581,10 +586,10 @@ async function applyBuildVersionToStorage() {
   }
 }
 
-async function loadStateForAllAccounts() {
+async function loadStateForAllAccounts(currentAccount?: ActiveAccountNumber) {
   if(TEST_MULTI_MIGRATION) {
     // * clear all storages to test migration
-    await Promise.all([1, 2, 3, 4].map(async(i) => {
+    await Promise.all(ACCOUNT_NUMBERS.map(async(i) => {
       const storages = createStorages(i as ActiveAccountNumber);
       for(const key in storages) {
         await storages[key as keyof typeof storages].clear();
@@ -612,11 +617,13 @@ async function loadStateForAllAccounts() {
 
   let stateForFirstAccount: LoadStateResult;
 
-  const restPromise = Promise.all([
-    loadStateForAccount(2),
-    loadStateForAccount(3),
-    loadStateForAccount(4)
-  ]);
+  const accountsToLoad = currentAccount === undefined ? ACCOUNT_NUMBERS : [
+    ...(await AccountController.getAccountNumbers()),
+    currentAccount
+  ];
+  const accountNumbers = Array.from(new Set([1, ...accountsToLoad])) as ActiveAccountNumber[];
+  const restAccountNumbers = accountNumbers.filter((accountNumber) => accountNumber !== 1);
+  const restPromise = Promise.all(restAccountNumbers.map((accountNumber) => loadStateForAccount(accountNumber)));
 
   if(!hasMultiAccount) {
     stateForFirstAccount = await loadOldState();
@@ -650,18 +657,16 @@ async function loadStateForAllAccounts() {
     console.log('loadStateForAllAccounts time', performance.now() - perf);
   }
 
-  return {
-    1: stateForFirstAccount,
-    2: rest[0],
-    3: rest[1],
-    4: rest[2]
-  };
+  return Object.fromEntries(accountNumbers.map((accountNumber, index) => [
+    accountNumber,
+    accountNumber === 1 ? stateForFirstAccount : rest[restAccountNumbers.indexOf(accountNumber)]
+  ])) as Partial<Record<ActiveAccountNumber, LoadStateResult>>;
 }
 
 let promise: ReturnType<typeof loadStateForAllAccounts>;
-export default function loadStateForAllAccountsOnce() {
+export default function loadStateForAllAccountsOnce(currentAccount?: ActiveAccountNumber) {
   // * a worker of the site turning the passcode on or off moves the accounts and their states between the encrypted
   // * stores and the clear: read half way through, a slot would look signed out - signed out for that start, its old
   // * keys taken for the first account's, and what is kept of it reset
-  return promise ??= whilePasscodeStays(loadStateForAllAccounts);
+  return promise ??= whilePasscodeStays(() => loadStateForAllAccounts(currentAccount));
 }

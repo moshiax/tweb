@@ -1,5 +1,6 @@
 import bytesCmpConstTime from '@helpers/bytes/bytesCmpConstTime';
 import noop from '@helpers/noop';
+import {DEBUG} from '@config/debug';
 
 import AccountController from '@lib/accounts/accountController';
 import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
@@ -105,11 +106,14 @@ export function usePasscodeActions() {
   }
 
   async function isMyPasscode(passcode: string) {
+    const startedAt = performance.now();
     const passcodeData = await commonStateStorage.get('passcode', false);
     if(!passcodeData?.verificationHash || !passcodeData?.verificationSalt) return false;
 
     const hashed = await hashPasscode(passcode, passcodeData.verificationSalt);
     passcode = ''; // forget
+
+    if(DEBUG) console.debug(`[PASSCODE] verify: ${(performance.now() - startedAt).toFixed(1)}ms`);
 
     return bytesCmpConstTime(hashed, passcodeData.verificationHash);
   }
@@ -179,16 +183,24 @@ export function usePasscodeActions() {
    * Warning! don't call on an unverified password
    */
   async function unlockWithPasscode(passcode: string) {
+    const startedAt = performance.now();
+    const logTime = (step: string) => {
+      if(DEBUG) console.debug(`[PASSCODE] ${step}: ${(performance.now() - startedAt).toFixed(1)}ms`);
+    };
     const passcodeData = await commonStateStorage.get('passcode', false);
     if(!passcodeData?.encryptionSalt) throw new Error('No encryption salt found in storage');
+    logTime('read encryption settings');
 
     const encryptionKey = await deriveEncryptionKey(passcode, passcodeData.encryptionSalt);
     passcode = ''; // forget;
+    logTime('derive encryption key');
 
     EncryptionKeyStore.save(encryptionKey);
     await apiManagerProxy.invoke('saveEncryptionKey', await exportEncryptionKey(encryptionKey));
+    logTime('save key in worker');
     // Make sure we resolve the DeferredIsUsingPasscode as there is no storage available in SW to get the value
     await apiManagerProxy.tellServiceWorker('toggleUsingPasscode', {type: 'full', isUsingPasscode: true, encryptionKey});
+    logTime('send key to service worker');
 
     apiManagerProxy.invokeVoid('toggleLockOthers', false);
 

@@ -25,8 +25,8 @@ type Managers = Awaited<ReturnType<typeof createManagers>>;
 // for testing cases without video streaming
 const CAN_USE_SERVICE_WORKER = !Modes.noServiceWorker;
 
-type ManagersByAccount = Record<ActiveAccountNumber, Managers>;
-type StateManagersByAccount = Record<ActiveAccountNumber, AppStateManager>;
+type ManagersByAccount = Partial<Record<ActiveAccountNumber, Managers>>;
+type StateManagersByAccount = Partial<Record<ActiveAccountNumber, AppStateManager>>;
 
 type ThreadedSharedWorker = {
   urls: string[],
@@ -38,7 +38,8 @@ type ThreadedSharedWorker = {
 };
 
 export class AppManagersManager {
-  private managersByAccount: Promise<ManagersByAccount> | ManagersByAccount;
+  private managersByAccount: ManagersByAccount = {};
+  private managerPromises = new Map<ActiveAccountNumber, Promise<Managers>>();
   public readonly stateManagersByAccount: StateManagersByAccount;
   private threadedSharedWorkers: {[type in ThreadedWorkerType]?: ThreadedSharedWorker};
 
@@ -73,43 +74,26 @@ export class AppManagersManager {
       });
     }
 
-    this.stateManagersByAccount = {
-      1: new AppStateManager(1),
-      2: new AppStateManager(2),
-      3: new AppStateManager(3),
-      4: new AppStateManager(4)
-    };
-
-    const managersByAccountAsArray = Object.values(this.stateManagersByAccount)
-
-    managersByAccountAsArray.forEach((stateManager) => {
-      stateManager.onSettingsUpdate = (settingsValue) => {
-        managersByAccountAsArray.forEach((stateManagerToUpdate) => {
-          if(stateManager !== stateManagerToUpdate)
-            stateManagerToUpdate.updateLocalState('settings', settingsValue);
-        });
-      }
-    })
+    this.stateManagersByAccount = {1: this.createStateManager(1)};
   }
 
   public start() {
     const port = MTProtoMessagePort.getInstance<false>();
 
     port.addEventListener('manager', ({name, method, args, accountNumber}) => {
-      return callbackify(this.getManagersByAccount(), (managersByAccount) => {
-        if(accountNumber === undefined) {
-          const results: any[] = [];
-          for(const accountNumber in managersByAccount) {
-            const managers = managersByAccount[+accountNumber as any as ActiveAccountNumber];
-            const manager = managers[name as keyof Managers];
-            // @ts-ignore
-            results.push(manager[method](...args));
-          }
-
-          return results.some((result) => result instanceof Promise) ? Promise.all(results) : results;
+      if(accountNumber === undefined) return callbackify(this.getManagersByAccount(), (managersByAccount) => {
+        const results: any[] = [];
+        for(const accountNumber in managersByAccount) {
+          const managers = managersByAccount[+accountNumber as any as ActiveAccountNumber];
+          const manager = managers[name as keyof Managers];
+          // @ts-ignore
+          results.push(manager[method](...args));
         }
 
-        const managers = managersByAccount[accountNumber];
+        return results.some((result) => result instanceof Promise) ? Promise.all(results) : results;
+      });
+
+      return callbackify(this.getManagersForAccount(accountNumber), (managers) => {
         const manager = managers[name as keyof Managers];
         // @ts-ignore
         return manager[method](...args);
@@ -172,9 +156,9 @@ export class AppManagersManager {
       const existing = await AccountController.findOtherSlotOf(accountNumber, userId);
       if(existing) {
         const [otherAccountNumber] = existing;
-        const managersByAccount = await this.getManagersByAccount();
+        const managers = await this.getManagersForAccount(accountNumber);
         // * the slots after the one signed out move down by one
-        managersByAccount[accountNumber].apiManager.logOut(
+        managers.apiManager.logOut(
           (otherAccountNumber > accountNumber ? otherAccountNumber - 1 : otherAccountNumber) as ActiveAccountNumber
         );
       }
@@ -190,18 +174,15 @@ export class AppManagersManager {
     });
   }
 
-  private async createManagers() {
-    const promises = ([1, 2, 3, 4] as ActiveAccountNumber[]).map(async(accountNumber) => {
-      const stateManager = this.stateManagersByAccount[accountNumber]
-      const appStoragesManager = new AppStoragesManager(accountNumber, stateManager.resetStoragesPromise);
+  public getManagersForAccount(accountNumber: ActiveAccountNumber) {
+    const existing = this.managerPromises.get(accountNumber);
+    if(existing) return existing;
 
+    const managersPromise = (async() => {
+      const stateManager = this.getStateManager(accountNumber);
+      const appStoragesManager = new AppStoragesManager(accountNumber, stateManager.resetStoragesPromise);
       await Promise.all([
-        // new Promise(() => {}),
         appStoragesManager.loadStorages(),
-        // In Modes.noWorker the crypto worker is never spawned — the registry
-        // is imported into the main realm and cryptoMessagePort short-circuits
-        // same-realm callers via invokeCryptoNew's early-out. There's nothing
-        // to wait for and the threadedPort handshake never resolves, so skip.
         Modes.noWorker ? Promise.resolve() : this.threadedSharedWorkers.crypto.promise
       ]);
 
@@ -211,27 +192,35 @@ export class AppManagersManager {
         accountNumber,
         stateManager.userId
       );
+      this.managersByAccount[accountNumber] = managers;
+      return managers;
+    })();
 
-      return [
-        accountNumber,
-        managers
-      ] as const;
-    });
+    this.managerPromises.set(accountNumber, managersPromise);
+    return managersPromise;
+  }
 
-    const accountNumberToManagersPairs = await Promise.all(promises);
-    this.managersByAccount = Object.fromEntries(accountNumberToManagersPairs) as ManagersByAccount;
+  public getStateManager(accountNumber: ActiveAccountNumber) {
+    return this.stateManagersByAccount[accountNumber] ??= this.createStateManager(accountNumber);
+  }
 
-    return this.managersByAccount;
+  private createStateManager(accountNumber: ActiveAccountNumber) {
+    const stateManager = new AppStateManager(accountNumber);
+    stateManager.onSettingsUpdate = (settingsValue) => {
+      Object.values(this.stateManagersByAccount).forEach((otherStateManager) => {
+        if(stateManager !== otherStateManager) otherStateManager.updateLocalState('settings', settingsValue);
+      });
+    };
+    return stateManager;
   }
 
   public getManagersByAccount() {
-    return this.managersByAccount ??= this.createManagers();
+    return Promise.resolve(this.managersByAccount);
   }
 
-  // * For diagnostics only (see memoryStats): reading a report must never be what CREATES the
-  // * managers - getManagersByAccount() would do exactly that.
+  // * For diagnostics only (see memoryStats): reading a report must never create account managers.
   public get areManagersCreated() {
-    return !!this.managersByAccount;
+    return !!this.managerPromises.size;
   }
 
   public get isServiceWorkerOnline() {
@@ -264,44 +253,40 @@ export class AppManagersManager {
       this.serviceMessagePort = new ServiceMessagePort();
       this.serviceMessagePort.addMultipleEventsListeners({
         requestFilePart: (payload) => {
-          return callbackify(appManagersManager.getManagersByAccount(), (managersByAccount) => {
-            const {docId, dcId, offset, limit, accountNumber} = payload;
-            return managersByAccount[accountNumber].appDocsManager.requestDocPart(docId, dcId, offset, limit);
+          return callbackify(appManagersManager.getManagersForAccount(payload.accountNumber), (managers) => {
+            const {docId, dcId, offset, limit} = payload;
+            return managers.appDocsManager.requestDocPart(docId, dcId, offset, limit);
           });
         },
         cancelFilePartRequests: ({docId, accountNumber}) => {
-          return callbackify(appManagersManager.getManagersByAccount(), (managersByAccount) => {
-            return managersByAccount[accountNumber].appDocsManager.cancelDocPartsRequests(docId);
+          return callbackify(appManagersManager.getManagersForAccount(accountNumber), (managers) => {
+            return managers.appDocsManager.cancelDocPartsRequests(docId);
           });
         },
         requestRtmpState({call, accountNumber}) {
-          return callbackify(appManagersManager.getManagersByAccount(), (managersByAccount) => {
-            return managersByAccount[accountNumber].appGroupCallsManager.fetchRtmpState(call);
+          return callbackify(appManagersManager.getManagersForAccount(accountNumber), (managers) => {
+            return managers.appGroupCallsManager.fetchRtmpState(call);
           });
         },
         requestRtmpPart(payload) {
-          return callbackify(appManagersManager.getManagersByAccount(), (managersByAccount) => {
-            const {request, dcId, accountNumber} = payload;
-            return managersByAccount[accountNumber].appGroupCallsManager.fetchRtmpPart(request, dcId);
+          return callbackify(appManagersManager.getManagersForAccount(payload.accountNumber), (managers) => {
+            const {request, dcId} = payload;
+            return managers.appGroupCallsManager.fetchRtmpPart(request, dcId);
           });
         },
         requestDoc(payload) {
-          return callbackify(appManagersManager.getManagersByAccount(), (managersByAccount) => {
-            const {docId, accountNumber} = payload;
-            return managersByAccount[accountNumber].appDocsManager.getDocById(docId);
+          return callbackify(appManagersManager.getManagersForAccount(payload.accountNumber), (managers) => {
+            return managers.appDocsManager.getDocById(payload.docId);
           });
         },
         downloadDoc(payload) {
-          return callbackify(appManagersManager.getManagersByAccount(), (managersByAccount) => {
-            const {docId, accountNumber} = payload;
-            return managersByAccount[accountNumber].appDocsManager.downloadHlsQualityFile(docId);
+          return callbackify(appManagersManager.getManagersForAccount(payload.accountNumber), (managers) => {
+            return managers.appDocsManager.downloadHlsQualityFile(payload.docId);
           });
         },
         requestAltDocsByDoc(payload) {
-          return callbackify(appManagersManager.getManagersByAccount(), (managersByAccount) => {
-            const {docId, accountNumber} = payload;
-            const {appDocsManager} = managersByAccount[accountNumber];
-            return appDocsManager.getAltDocsByDocument(docId);
+          return callbackify(appManagersManager.getManagersForAccount(payload.accountNumber), (managers) => {
+            return managers.appDocsManager.getAltDocsByDocument(payload.docId);
           });
         },
         decryptPush(payload) {
