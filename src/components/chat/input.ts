@@ -54,7 +54,7 @@ import StickersHelper from '@components/chat/stickersHelper';
 import ChatInputPlate, {CHAT_INPUT_PLATE_SINGLE_CLASS} from '@components/chat/controlPlate';
 import showSendGiftPopup from '@components/popups/sendGift';
 import ButtonIcon from '@components/buttonIcon';
-import ButtonMenuToggle from '@components/buttonMenuToggle';
+import ButtonMenuToggle, {filterButtonMenuItems} from '@components/buttonMenuToggle';
 import ListenerSetter from '@helpers/listenerSetter';
 import Button, {replaceButtonIcon} from '@components/button';
 import showScheduleSendingPopup, {refuseScheduleTimeInPast} from '@components/popups/scheduleSendingPopup';
@@ -299,6 +299,44 @@ export type ChatInputReplyTo = Pick<MessageSendingParams, 'replyToMsgId' | 'repl
 
 const CLASS_NAME = 'chat-input';
 const PEER_EXCEPTIONS = new Set<ChatType>([ChatType.Scheduled, ChatType.Stories, ChatType.Saved, ChatType.Welcome]);
+
+class AttachMenuDropdown extends DropdownHover {
+  private transition: Promise<void>;
+  private requestedState: boolean;
+
+  constructor(options: ConstructorParameters<typeof DropdownHover>[0]) {
+    super(options);
+    const toggle = this.toggle;
+    this.toggle = async(enable?: boolean) => {
+      this.requestedState = enable ?? !this.isActive();
+      if(this.transition) return this.transition;
+
+      this.transition = (async() => {
+        while(this.requestedState !== this.isActive()) {
+          await toggle(this.requestedState);
+        }
+      })();
+
+      try {
+        await this.transition;
+      } finally {
+        this.transition = undefined;
+      }
+    };
+  }
+
+  public replaceMenu(element: HTMLElement) {
+    this.element.onmouseout = null;
+    this.element.onmouseover = null;
+    this.element.remove();
+    this.element = element;
+    this.element.onmouseout = this.onMouseOut;
+    this.element.onmouseover = () => {
+      if(this.forceClose) return;
+      this.clearTimeout('toggle');
+    };
+  }
+}
 
 type WatchDownloadProgressArgs<T> = {
   getDownloadPromise: () => DownloadBlob;
@@ -1698,56 +1736,105 @@ export default class ChatInput {
     const attachMenuButtons = this.attachMenuButtons.slice();
     this.attachMenu = new AttachMenuButton;
 
-    ButtonMenuToggle({
-      container: this.attachMenu,
-      buttonOptions: {noRipple: true},
-      listenerSetter: this.listenerSetter,
-      direction: 'top-right',
-      buttons: this.attachMenuButtons,
-      onOpenBefore: this.excludeParts.attachMenu ? undefined : async() => {
-        attachMenuEditorSelection = this.messageInputEditor?.captureSelection();
-        const richMessageEditorExpanded = this.messageInputExpanded;
-        const attachMenuBots = (
-          this.chat.isMonoforum ||
-          this.isWelcomeComposer ||
-          this.editMsgId ||
-          !canShowAttachMenuAction('attachBot', richMessageEditorExpanded)
-        ) ? [] : await this.managers.appAttachMenuBotsManager.getAttachMenuBots();
-        const buttons = attachMenuButtons.filter((button) => (
-          canShowAttachMenuAction(
-            button.richMessageAction,
-            richMessageEditorExpanded
-          )
-        ));
-        const attachMenuBotsButtons = attachMenuBots.filter((attachMenuBot) => {
-          return attachMenuBot.pFlags.show_in_attach_menu;
-        }).map((attachMenuBot) => {
-          const icon = getAttachMenuBotIcon(attachMenuBot);
-          const button: typeof buttons[0] = {
-            richMessageAction: 'attachBot',
-            regularText: wrapEmojiText(attachMenuBot.short_name),
-            onClick: () => {
-              this.chat.openWebApp({attachMenuBot, fromAttachMenu: true});
-            },
-            iconDoc: icon?.icon as MyDocument,
-            verify: async() => attachMenuBotMatchesPeer(attachMenuBot, this.chat)
-          };
+    const prepareAttachMenuButtons = async() => {
+      attachMenuEditorSelection = this.messageInputEditor?.captureSelection();
+      const richMessageEditorExpanded = this.messageInputExpanded;
+      const attachMenuBots = (
+        this.chat.isMonoforum ||
+        this.isWelcomeComposer ||
+        this.editMsgId ||
+        !canShowAttachMenuAction('attachBot', richMessageEditorExpanded)
+      ) ? [] : await this.managers.appAttachMenuBotsManager.getAttachMenuBots();
+      const buttons = attachMenuButtons.map((button) => ({...button})).filter((button) => (
+        canShowAttachMenuAction(
+          button.richMessageAction,
+          richMessageEditorExpanded
+        )
+      ));
+      const attachMenuBotsButtons = attachMenuBots.filter((attachMenuBot) => {
+        return attachMenuBot.pFlags.show_in_attach_menu;
+      }).map((attachMenuBot) => {
+        const icon = getAttachMenuBotIcon(attachMenuBot);
+        const button: typeof buttons[0] = {
+          richMessageAction: 'attachBot',
+          regularText: wrapEmojiText(attachMenuBot.short_name),
+          onClick: () => {
+            this.chat.openWebApp({attachMenuBot, fromAttachMenu: true});
+          },
+          iconDoc: icon?.icon as MyDocument,
+          verify: async() => attachMenuBotMatchesPeer(attachMenuBot, this.chat)
+        };
 
-          return button;
-        });
+        return button;
+      });
 
-        buttons.splice(buttons.length, 0, ...attachMenuBotsButtons);
-        this.attachMenuButtons.splice(0, this.attachMenuButtons.length, ...buttons);
-      },
-      onOpen: () => {
+      buttons.splice(buttons.length, 0, ...attachMenuBotsButtons);
+      this.attachMenuButtons.splice(0, this.attachMenuButtons.length, ...buttons);
+      return buttons;
+    };
+    this.attachMenu.classList.add('attach-file');
+
+    if(IS_MOBILE) {
+      ButtonMenuToggle({
+        container: this.attachMenu,
+        buttonOptions: {noRipple: true},
+        listenerSetter: this.listenerSetter,
+        direction: 'top-right',
+        buttons: this.attachMenuButtons,
+        onOpenBefore: this.excludeParts.attachMenu ? undefined : prepareAttachMenuButtons,
+        onOpen: () => {
+          this.emoticonsDropdown?.toggle(false);
+          this.onMenuToggle?.(true);
+        },
+        onClose: () => this.onMenuToggle?.(false)
+      });
+    } else {
+      let currentMenu: HTMLElement;
+      let currentMenuListenerSetter: ListenerSetter;
+      let currentMenuButtons: ButtonMenuItemOptions[] = [];
+      const dropdown = new AttachMenuDropdown({element: ButtonMenuSync({buttons: []})});
+      dropdown.attachButtonListener(this.attachMenu, this.listenerSetter);
+      dropdown.addEventListener('open', async() => {
         this.emoticonsDropdown?.toggle(false);
         this.onMenuToggle?.(true);
-      },
-      onClose: () => {
-        this.onMenuToggle?.(false);
-      }
-    });
-    this.attachMenu.classList.add('attach-file');
+        if(!this.excludeParts.attachMenu) await prepareAttachMenuButtons();
+        currentMenuButtons = await filterButtonMenuItems(this.attachMenuButtons);
+        currentMenuButtons.forEach((button) => {
+          if(!button.onClick || button.keepOpen) return;
+          const onClick = button.onClick;
+          button.onClick = (e) => {
+            const result = onClick(e);
+            void dropdown.toggle(false);
+            return result;
+          };
+        });
+        currentMenuListenerSetter = new ListenerSetter();
+        currentMenu = ButtonMenuSync({buttons: currentMenuButtons, listenerSetter: currentMenuListenerSetter});
+        currentMenu.classList.add('top-right');
+        dropdown.replaceMenu(currentMenu);
+        getOverlayRoot().append(currentMenu);
+        positionMenuTrigger(this.attachMenu, currentMenu, 'top-right', {top: 8, bottom: 8});
+      });
+      dropdown.addEventListener('close', () => this.onMenuToggle?.(false));
+      dropdown.addEventListener('closed', () => {
+        currentMenu?.remove();
+        currentMenuListenerSetter?.removeAll();
+        currentMenuButtons.forEach((button) => {
+          button.dispose?.();
+          button.element = undefined;
+        });
+        currentMenu = undefined;
+        currentMenuListenerSetter = undefined;
+        currentMenuButtons = [];
+      });
+      this.listenerSetter.add(this.attachMenu)(IS_TOUCH_SUPPORTED ? 'mousedown' : 'click', (e: MouseEvent) => {
+        if(IS_TOUCH_SUPPORTED ? e.button !== 0 : !e.isTrusted || e.detail === 0) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        void dropdown.toggle(false);
+        void this.onAttachClick(false, false, false, undefined, false, undefined, true);
+      }, {capture: true});
+    }
 
     this.btnSuggestPost = ButtonIcon('suggested hide', {ariaLabel: 'SuggestedPosts.SuggestAPost'});
     attachClickEvent(this.btnSuggestPost, wrapAsyncClickHandler(async() => {
@@ -2306,7 +2393,8 @@ export default class ChatInput {
     videos?: boolean,
     richMediaInsertSelection?: ReturnType<ChatInputEditor['captureSelection']>,
     audios?: boolean,
-    richMediaItemAction?: RichMediaItemInsertAction
+    richMediaItemAction?: RichMediaItemInsertAction,
+    allFiles = false
   ) {
     const middleware = this.getMiddleware();
     const {peerId, threadId} = this.chat;
@@ -2368,9 +2456,9 @@ export default class ChatInput {
     };
     idleController.addEventListener('change', onIdleChange);
 
-    if(documents) {
+    if(documents || allFiles) {
       this.fileInput.removeAttribute('accept');
-      this.willAttachType = 'document';
+      this.willAttachType = documents ? 'document' : 'media';
     } else {
       const accept = [...new Set([
         ...(photos ? IMAGE_MIME_TYPES_SUPPORTED : []),

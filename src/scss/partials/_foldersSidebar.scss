@@ -3,7 +3,7 @@
 .folders-sidebar {
   --folders-sidebar-item-color: rgba(255, 255, 255, .5);
   --folders-sidebar-item-selected-color: rgba(255, 255, 255, 1);
-  --folders-sidebar-background: rgba(0, 0, 0, .2);
+  --folders-sidebar-background: var(--surface-color);
   --folders-sidebar-background-hover: rgba(255, 255, 255, #{$hover-alpha});
   --folders-sidebar-item-ripple-color: rgba(255, 255, 255, #{$hover-alpha});
 
@@ -29,7 +29,7 @@
   }
 
   .night & {
-    --folders-sidebar-background: rgba(0, 0, 0, .2);
+    --folders-sidebar-background: var(--surface-color);
     --folders-sidebar-background-hover: rgba(0, 0, 0, #{$hover-alpha});
   }
 
@@ -71,7 +71,7 @@
     }
 
     &--no-gradient &-tint {
-      backdrop-filter: blur(40px);
+      backdrop-filter: none;
     }
 
     // Night-style dark pattern (e.g. the `night` theme): the chat darkens its bright gradient with a

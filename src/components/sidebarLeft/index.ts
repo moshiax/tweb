@@ -11,7 +11,7 @@ import TransitionSlider from '@components/transition';
 import AppSearchSuper, {SearchSuperMediaType} from '@components/appSearchSuper';
 import {DateData, fillTipDates} from '@helpers/date';
 import {MOUNT_CLASS_TO} from '@config/debug';
-import {AppSettingsTab} from '@components/solidJsTabs';
+import {AppMainMenuTab, AppSettingsTab} from '@components/solidJsTabs';
 import {AppNewChannelTab} from '@components/solidJsTabs/tabs';
 import {AppContactsTab} from '@components/solidJsTabs/tabs';
 import {AppCallsTab} from '@components/solidJsTabs/tabs';
@@ -190,7 +190,9 @@ export class AppSidebarLeft extends SidebarSlider {
     this.backBtn = this.sidebarEl.querySelector('.sidebar-back-button') as HTMLButtonElement;
     this.backBtn.setAttribute('aria-label', I18n.format('StarsRating.Back', true));
 
-    this.toolsBtn = this.createToolsMenu();
+    this.toolsBtn = ButtonIcon(undefined, {asDiv: true});
+    this.toolsBtn.classList.add('rp', 'btn-menu-toggle');
+    attachClickEvent(this.toolsBtn, () => this.createTab(AppMainMenuTab).open());
     // .is-visible is owned by the Solid effect below (see "burger element
     // has two visual states") — don't seed it here.
     this.toolsBtn.classList.add('sidebar-tools-button');
@@ -716,8 +718,19 @@ export class AppSidebarLeft extends SidebarSlider {
     });
   }
 
-  public createToolsMenu(mountTo?: HTMLElement, positionPadding?: Parameters<typeof ButtonMenuToggle>[0]['positionPadding']) {
-    const closeTabsBefore = (clb: () => void) => this.closeTabsBefore(clb);
+  public createToolsMenu(
+    mountTo?: HTMLElement,
+    positionPadding?: Parameters<typeof ButtonMenuToggle>[0]['positionPadding'],
+    integratedContainer?: HTMLElement
+  ) {
+    const closeTabsBefore = (clb: () => void) => {
+      if(integratedContainer) {
+        clb();
+        return;
+      }
+
+      this.closeTabsBefore(clb);
+    };
 
     const btnArchive: typeof menuButtons[0] = {
       icon: 'archive',
@@ -739,7 +752,7 @@ export class AppSidebarLeft extends SidebarSlider {
       });
     };
 
-    const moreSubmenu = createSubmenuTrigger({
+    const moreSubmenu = integratedContainer ? undefined : createSubmenuTrigger({
       options: {
         text: 'MultiAccount.More',
         icon: 'more'
@@ -816,7 +829,7 @@ export class AppSidebarLeft extends SidebarSlider {
           this.createTab(AppSettingsTab).open();
         });
       }
-    }, moreSubmenu];
+    }, ...(moreSubmenu ? [moreSubmenu] : [])];
 
     const filteredButtons = menuButtons.filter(Boolean);
     const filteredButtonsSliced = filteredButtons.slice();
@@ -824,7 +837,7 @@ export class AppSidebarLeft extends SidebarSlider {
       direction: 'bottom-right',
       buttons: filteredButtons,
       container: mountTo,
-      buttonOptions: {ariaLabel: 'MultiAccount.More'},
+      buttonOptions: integratedContainer ? {asDiv: true} : {ariaLabel: 'MultiAccount.More'},
       positionPadding,
       onOpenBefore: async() => {
         const managers = bindManagersToSession(this.managers);
@@ -834,6 +847,9 @@ export class AppSidebarLeft extends SidebarSlider {
           managers.appAttachMenuBotsManager.getAttachMenuBots().catch(() => emptyAttachMenuBots)
         ]);
         const buttons = filteredButtonsSliced.slice();
+        if(integratedContainer) {
+          buttons.push(...await this.createMoreSubmenu({middleware: this.getMiddleware()}, closeTabsBefore, true));
+        }
         const attachMenuBotsButtons = attachMenuBots.filter((attachMenuBot) => {
           return attachMenuBot.pFlags.show_in_side_menu;
         }).map((attachMenuBot) => {
@@ -931,25 +947,41 @@ export class AppSidebarLeft extends SidebarSlider {
 
         filteredButtons.splice(0, filteredButtons.length, ...buttons);
       },
-      onOpen: () => {
-        moreSubmenu.onOpen();
-        newSubmenu.onOpen();
-        btnArchive.element?.append(this.archivedCount);
-      },
       onClose: () => {
-        moreSubmenu.onClose();
+        moreSubmenu?.onClose();
         newSubmenu.onClose();
       },
-      noIcon: true
+      noIcon: true,
+      appendTo: integratedContainer,
+      inline: !!integratedContainer,
+      onOpen: (_e, menu) => {
+        moreSubmenu?.onOpen();
+        newSubmenu.onOpen();
+        btnArchive.element?.append(this.archivedCount);
+        if(integratedContainer) {
+          menu.classList.add('sidebar-main-menu-content');
+          contextMenuController.openInlineBtnMenu(menu);
+        }
+      }
     });
 
     return buttonMenuToggle;
   }
 
 
+  private createMoreSubmenu(
+    args: CreateSubmenuArgs,
+    closeTabsBefore: (clb: () => void) => void
+  ): Promise<HTMLElement>;
+  private createMoreSubmenu(
+    args: CreateSubmenuArgs,
+    closeTabsBefore: (clb: () => void) => void,
+    asItems: true
+  ): Promise<ButtonMenuItemOptions[]>;
   private async createMoreSubmenu(
     {middleware}: CreateSubmenuArgs,
-    closeTabsBefore: (clb: () => void) => void
+    closeTabsBefore: (clb: () => void) => void,
+    asItems = false
   ) {
     const toggleTheme = () => {
       const item = btns[0].element;
@@ -968,7 +1000,10 @@ export class AppSidebarLeft extends SidebarSlider {
     const btns: ButtonMenuItemOptionsVerifiable[] = [{
       icon: 'darkmode',
       regularText: darkModeText,
-      onClick: () => {}
+      onClick: () => {
+        toggleTheme();
+        pause(20).then(() => contextMenuController.close());
+      }
     }, {
       id: 'animations-toggle',
       icon: 'animations',
@@ -1077,10 +1112,8 @@ export class AppSidebarLeft extends SidebarSlider {
 
     function updateAnimationsToggleButton() {
       const animationToggleButton = btns.find((button) => button.id === 'animations-toggle')?.element;
-      if(!animationToggleButton) return;
-
       const level = liteMode.getAnimationLevel();
-      const icon = animationToggleButton.querySelector('.tgico');
+      const icon = animationToggleButton?.querySelector('.tgico');
       icon?.classList.toggle('animations-icon-reduce', level === 2);
       icon?.classList.toggle('animations-icon-off', level === 1);
 
@@ -1088,19 +1121,24 @@ export class AppSidebarLeft extends SidebarSlider {
     }
 
     const filtered = await filterAsync(btns, verifyMenuItem);
+    updateAnimationsToggleButton();
+    if(asItems) {
+      if(!middleware()) return [];
+      if(filtered.length) filtered[0].separator = true;
+      filtered.push({
+        element: getVersionLink(),
+        onClick: noop,
+        separator: document.createElement('hr')
+      });
+      return filtered;
+    }
+
     const menu = await ButtonMenu({
       buttons: filtered
     });
 
     menu.append(getVersionLink());
     menu.classList.add('sidebar-tools-submenu');
-
-    const darkModeBtn = btns[0].element;
-    darkModeBtn.addEventListener(CLICK_EVENT_NAME, (e) => {
-      e.stopPropagation();
-      toggleTheme();
-      pause(20).then(() => contextMenuController.close());
-    }, true);
 
     updateAnimationsToggleButton();
 

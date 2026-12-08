@@ -469,7 +469,7 @@
 
     // * the buttons under the name, and the room the header makes for them
     &.has-actions {
-      --profile-actions-room: #{$btn-tile-height + .75rem};
+      --profile-actions-room: #{$btn-tile-height};
     }
 
     // * and the room the pills at its foot take under what stands over them: the music's strip at the very foot, or a
@@ -983,16 +983,16 @@
   // * header's colour, and over the photo once that opens, and takes its colours from either
   &-actions {
     position: absolute;
-    inset-inline: 1rem;
-    bottom: .75rem;
+    inset-inline: 0;
+    bottom: 0;
     z-index: 2;
     display: flex;
-    gap: .5rem;
+    gap: 0;
     // * a click between the buttons is the header's: it opens the photo
     pointer-events: none;
 
     .has-music & {
-      bottom: calc(.75rem + var(--profile-music-room));
+      bottom: var(--profile-music-room);
     }
   }
 
@@ -1005,6 +1005,7 @@
     background-color: var(--surface-color);
     color: var(--primary-text-color);
     text-transform: lowercase;
+    border-radius: 0;
 
     @include animation-level(1) {
       transition: background-color var(--profile-recolor), color var(--profile-recolor);

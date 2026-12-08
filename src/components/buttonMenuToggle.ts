@@ -111,6 +111,7 @@ export default function ButtonMenuToggle({
   noIcon,
   icon = 'more',
   appendTo,
+  inline,
   floatingDirection,
   positionPadding,
   canOpen
@@ -119,6 +120,7 @@ export default function ButtonMenuToggle({
   listenerSetter?: ListenerSetter,
   container?: HTMLElement
   appendTo?: HTMLElement,
+  inline?: boolean,
   direction: ButtonMenuDirection,
   floatingDirection?: FloatingMenuDirection,
   buttons: ButtonMenuItemOptionsVerifiable[],
@@ -246,6 +248,13 @@ export default function ButtonMenuToggle({
 
       if(canOpen && !canOpen()) {
         _element.remove();
+        return;
+      }
+
+      if(inline) {
+        _element.classList.add('active');
+        button.classList.add('menu-open');
+        button.setAttribute('aria-expanded', 'true');
         return;
       }
 

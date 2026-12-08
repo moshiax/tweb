@@ -47,7 +47,7 @@
   // * the most a panel under the message field (the emoji one, a bot's keyboard) may take, so that the field it lifts
   // * stays clear of the topbar on a short screen
   --under-input-max-height: calc(var(--100vh-inset) - 135px);
-  --main-column-border-radius: #{$border-radius-big};
+  --main-column-border-radius: 0;
 
   @include respond-to(handhelds) {
     --main-column-border-radius: 0;
@@ -60,6 +60,7 @@
   // `* var(--reflect)` act on). Real value is set in the @supports block by
   // the html safe-area padding below; 0 here is the no-env() fallback so
   // calc() consumers never see an undefined var.
+  --safe-area-inset-inline-start: 0px;
   --safe-area-inset-inline-end: 0px;
 
   --transition-standard-easing: cubic-bezier(.4, .0, .2, 1);
@@ -176,7 +177,7 @@
   --custom-emoji-size: 1.25rem;
 
   --chat-bubbles-padding: .5rem;
-  --chat-input-border-radius: #{$border-radius-big};
+  --chat-input-border-radius: 0;
   --chat-input-max-width: var(--chat-width);
   --chat-input-btn-send-margin: #{$btn-send-margin};
   --chat-input-padding: 0px;
@@ -469,10 +470,12 @@ html.no-backdrop {
   // literally and would otherwise emit the `min(...)` text unevaluated, making
   // the var (and any calc() consuming it) invalid.
   :root {
+    --safe-area-inset-inline-start: #{'min(16px, env(safe-area-inset-left))'};
     --safe-area-inset-inline-end: #{'min(16px, env(safe-area-inset-right))'};
   }
 
   :root.is-rtl {
+    --safe-area-inset-inline-start: #{'min(16px, env(safe-area-inset-right))'};
     --safe-area-inset-inline-end: #{'min(16px, env(safe-area-inset-left))'};
   }
 }

@@ -18,11 +18,26 @@
 
   &-tabs-scrollable {
 	  position: sticky !important;
-    top: 1rem;
+    top: 0;
     z-index: 2;
     background-color: var(--surface-color);
-    top: var(--super-offset);
     margin-bottom: var(--section-padding-bottom);
+    margin-inline: 0;
+    border-radius: 0;
+
+    .search-super-tabs {
+      padding: 0;
+
+      .menu-horizontal-div-item {
+        margin: 0;
+        border-radius: 0;
+      }
+    }
+
+    .search-super-nav-scrollable.is-dragging {
+      cursor: grabbing;
+      user-select: none;
+    }
 
     &.is-single {
       order: 1;

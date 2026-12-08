@@ -1,7 +1,8 @@
 $placeholder-color: var(--input-label-color, #9e9e9e);
-$border-radius: 12px;
-$border-radius-medium: 16px;
-$border-radius-big: 24px;
+$border-radius: 8px;
+$border-radius-medium: 10px;
+$border-radius-big: 12px;
+$border-radius-huge: 16px;
 
 $hover-alpha: .08;
 
@@ -35,7 +36,7 @@ $button-border-radius: $border-radius-medium;
 $button-height: 3rem;
 $btn-tile-height: 3.625rem;
 
-$section-rounded-border-radius: $border-radius-big;
+$section-rounded-border-radius: 0;
 $section-rounded-padding: 1rem;
 
 $fonts-path: "assets/fonts" !default;

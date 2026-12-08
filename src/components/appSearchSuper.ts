@@ -16,6 +16,7 @@ import useHeavyAnimationCheck, {getHeavyAnimationPromise} from '@hooks/useHeavyA
 import I18n, {LangPackKey, i18n, join} from '@lib/langPack';
 import findUpClassName from '@helpers/dom/findUpClassName';
 import findUpAsChild from '@helpers/dom/findUpAsChild';
+import isDocumentRTL from '@helpers/dom/isDocumentRTL';
 import cancelEvent from '@helpers/dom/cancelEvent';
 import {getMiddleware, Middleware, MiddlewareHelper} from '@helpers/middleware';
 import {BotMenuButton, BotPreviewMedia, ChannelParticipant, Chat, ChatFull, ChatParticipant, ChatParticipants, Document, Message, MessageMedia, MessagesChats, MessagesFilter, Peer, Photo, StoryItem, Update, User, UserFull, UsersUsers, WebPage} from '@layer';
@@ -977,6 +978,42 @@ export default class AppSearchSuper {
       const mediaTab = getMenuMediaTab(e.target);
       mediaTab && this.prefetchMediaTab(mediaTab);
     });
+    const navScroller = this.navScrollableContainer.querySelector<HTMLElement>('.search-super-nav-scrollable');
+    let dragStartX: number, dragStartScrollLeft: number, dragPointerId: number, draggedTabs = false;
+    const stopTabDrag = (e: PointerEvent) => {
+      if(e.pointerId !== dragPointerId) return;
+      if(navScroller.hasPointerCapture(e.pointerId)) navScroller.releasePointerCapture(e.pointerId);
+      navScroller.classList.remove('is-dragging');
+      dragPointerId = undefined;
+      if(draggedTabs) {
+        setTimeout(() => draggedTabs = false);
+      }
+    };
+    this.listenerSetter.add(navScroller)('pointerdown', (e) => {
+      if(e.pointerType !== 'mouse' || e.button !== 0) return;
+      dragStartX = e.clientX;
+      dragStartScrollLeft = navScroller.scrollLeft;
+      dragPointerId = e.pointerId;
+      draggedTabs = false;
+      navScroller.setPointerCapture(e.pointerId);
+    });
+    this.listenerSetter.add(navScroller)('pointermove', (e) => {
+      if(e.pointerId !== dragPointerId) return;
+      const deltaX = e.clientX - dragStartX;
+      if(!draggedTabs && Math.abs(deltaX) < 4) return;
+      draggedTabs = true;
+      navScroller.classList.add('is-dragging');
+      navScroller.scrollLeft = dragStartScrollLeft - deltaX * (isDocumentRTL() ? -1 : 1);
+      e.preventDefault();
+    }, {passive: false});
+    this.listenerSetter.add(navScroller)('pointerup', stopTabDrag);
+    this.listenerSetter.add(navScroller)('pointercancel', stopTabDrag);
+    this.listenerSetter.add(this.tabsMenu)('click', (e) => {
+      if(!draggedTabs) return;
+      e.preventDefault();
+      e.stopPropagation();
+      draggedTabs = false;
+    }, {capture: true});
     this.listenerSetter.addCleanup(() => clearTimeout(hoverTimeout));
 
     attachClickEvent(this.tabsContainer, (e) => {

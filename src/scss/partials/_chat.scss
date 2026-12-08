@@ -151,24 +151,29 @@
 	}
 
 	.btn-send {
-    --size: 2.5rem;
-    color: #fff !important;
-    background-color: var(--primary-color) !important;
+    --size: 2.875rem;
+		color: var(--primary-color) !important;
+		background: none !important;
 		z-index: 3;
     opacity: 1 !important;
     min-width: var(--size);
-    border-radius: 50% !important;
+    border-radius: 0 !important;
     height: var(--size) !important;
     margin: 0 !important;
-    width: var(--size);
+    width: 2.75rem;
 
     @include hover() {
-      background-color: var(--dark-primary-color) !important;
+      color: var(--primary-color) !important;
     }
 
     &.disabled {
       pointer-events: none;
-      background-color: var(--secondary-color) !important;
+      color: var(--secondary-text-color) !important;
+    }
+
+		&.record,
+		&.record-video {
+			color: var(--secondary-text-color) !important;
     }
 
 		.btn-send-icon-edit {
@@ -447,6 +452,15 @@
   transition: transform var(--transition-standard-out);
   transform: translate3d(0, var(--translateY), 0);
 
+  @include respond-to(handhelds) {
+    width: auto !important;
+    max-width: none;
+    inset-inline-start: calc((100% - 100vw) / 2);
+    inset-inline-end: calc((100% - 100vw) / 2);
+    bottom: calc((100% - var(--100vh)) / 2);
+    margin-inline: 0;
+  }
+
 }
 
 .chat-input-main {
@@ -583,43 +597,22 @@
 	// the handheld value (8px) already gives the chat its breathing room
 	// without a SCSS @media override here.
 
-	// #column-center spans the whole middle area; the chat-content plates inside
-	// it (topbar / pinned / chat-input) are capped to --chat-width and centred
-	// via max-width + margin:auto. (The bubbles scroll container instead fills
-	// the full middle zone so it scrolls edge-to-edge — see .bubbles — but its
-	// messages are likewise centred at --chat-width.) Centre that content in the
-	// space to the right of the docked left bar — at every width above the
-	// floating-drawer range.
-	// #column-center is inset by --page-chats-padding on its right edge, which
-	// alone would centre the chat in [bar, viewport − inset] and leave the right
-	// gap a padding wider than the left; the extra + --page-chats-padding in the
-	// shift compensates so the chat sits symmetrically between the bar and the
-	// viewport edge. JS clamps --chat-width to the same space so it never spills
-	// past the edge. --folders-sidebar-offset (0 normally, 80px when folders
-	// panel is shown) is folded into the left side so chat content stays centered
-	// past the panel too.
 	@include respond-to(no-floating-left-sidebar) {
-		transform: translateX(calc((var(--folders-sidebar-offset) + var(--left-column-width) + var(--page-chats-padding)) / 2 * var(--reflect)));
-		transition: transform var(--transition-standard-out);
-	}
+		inset-inline-start: calc(var(--folders-sidebar-offset) + var(--left-column-width));
 
-	@include respond-to(no-floating-left-sidebar) {
 		body.is-right-column-shown:not(.right-column-floats) & {
-			transform: translateX(calc((var(--folders-sidebar-offset) + var(--left-column-width) - var(--right-column-width)) / 2 * var(--reflect)));
-			transition: transform var(--transition-standard-in);
+			inset-inline-end: calc(var(--right-column-width) + var(--page-chats-padding));
 		}
 	}
 
+	transition: inset-inline-start var(--transition-standard-out), inset-inline-end var(--transition-standard-in);
+
 	// While the user is dragging a sidebar resize handle, the chat should
-	// track the sidebar edge instantly — animating the transform makes the
-	// chat lag behind the pointer.
 	body.resizing-left-sidebar &,
 	body.resizing-right-sidebar & {
 		transition: none !important;
 	}
 
-	// the centring is movement: with reduced animations the chat is where it goes at once
-	// (a phone's column still fades in and out, pages/_chats.scss)
 	@include respond-to(no-floating-left-sidebar) {
 		@include animation-level-below(2) {
 			transition: none !important;
@@ -633,8 +626,9 @@
 		}
 
 		body.is-right-column-shown & {
-			transform: translate3d(calc(-25vw * var(--reflect)), 0, 0);
-			opacity: 0;
+			transform: none !important;
+			opacity: 1;
+			transition: none !important;
 		}
 	}
 
@@ -696,6 +690,10 @@
 		transition: none !important;
 	}
 
+  @include respond-to(handhelds) {
+    transition: opacity var(--tabs-transition);
+  }
+
   &:not(.active) {
     opacity: 0;
     transform: translate3d(calc(-200px * var(--reflect)), 0, 0);
@@ -706,6 +704,10 @@
 
     // reduced: the chats crossfade in place
     @include animation-level-below(2) {
+      transform: none;
+    }
+
+    @include respond-to(handhelds) {
       transform: none;
     }
   }
@@ -767,13 +769,13 @@
 	max-width: 100%;
 	justify-content: center;
   background: var(--chat-input-background);
-	border-radius: var(--chat-input-border-radius);
+	border-radius: 0;
 	min-height: var(--chat-input-height);
 	max-height: 30rem;
 	flex: 0 0 auto;
 	position: relative;
 	z-index: 3;
-  box-shadow: $chat-input-box-shadow;
+  box-shadow: none;
 }
 
 
@@ -1086,7 +1088,7 @@
     --send-as-margin-left: 0rem;
     --send-as-margin-right: .25rem;
     --send-as-total-size: calc(var(--send-as-size) + var(--send-as-margin-left) + var(--send-as-margin-right));
-    --commands-size: 2.5rem;
+		--commands-size: 2.75rem;
     --commands-margin-left: 0rem;
     --commands-margin-right: 0rem;
     --commands-total-size: calc(var(--commands-size) + var(--commands-margin-left) + var(--commands-margin-right));
@@ -1109,20 +1111,20 @@
 
     .new-message-bot-commands {
       width: var(--commands-size);
-      height: 2.5rem;
-      border-radius: 1.25rem;
-      background-color: var(--primary-color);
+      height: 2.875rem;
+      border-radius: 0;
+      background: none;
       display: flex;
       align-items: center;
-      padding: 0 .75rem;
-      // justify-content: center;
+      justify-content: center;
+      padding: 0;
       margin-inline-start: var(--commands-margin-left);
       cursor: pointer;
-      color: #fff;
+      color: var(--secondary-text-color);
       font-weight: var(--font-weight-bold);
 
       @include hover() {
-        background-color: var(--dark-primary-color) !important;
+        background-color: var(--light-secondary-text-color) !important;
       }
 
       .animated-menu-close-icon {
@@ -1151,7 +1153,7 @@
       }
 
       .animated-menu-close-icon {
-        --color: #fff;
+        --color: var(--secondary-text-color);
       }
     }
 
@@ -1269,8 +1271,10 @@
 		// margin-block: 0 0;
     // margin-inline: var(--button-horizontal-margin);
 		padding: 0;
-		width: var(--button-size);
-		height: var(--button-size);
+		width: 2.75rem;
+		height: 2.875rem;
+		border-radius: 0 !important;
+		color: var(--secondary-text-color);
 
 		// * an open panel marks the icon the way an open menu marks .btn-menu-toggle — a gray
 		// * plate, not a primary repaint; overrides the global .btn-icon.active and the primary
@@ -1362,16 +1366,6 @@ $bubbles-keyboard-fade: string.unquote("(var(--bubbles-scrollable-fade-bottom) -
 
 .bubbles {
 	--translateY: 0;
-	// The scroll container spans the FULL visible middle zone — from the left
-	// card's edge to the page edge (or the docked right column) — so the chat
-	// scrolls edge-to-edge and the scrollbar sits right at the edge. No gutter,
-	// no padding. #column-center is full-middle-width but translateX-centred (to
-	// drop the chat content into the gap), so these insets are *symmetric* values
-	// that counter that shift to reach the real edges: symmetric keeps .bubbles
-	// centred within #column-center, so the centred messages don't move — only
-	// the scroll region widens. They mirror the #column-center translateX
-	// formulas above. Base = handheld / floating-drawer range (the left bar
-	// overlays, so the chat fills the whole content box).
 	inset-inline: calc(var(--page-chats-padding) * -1);
 	flex: 1 1 auto;
 	position: absolute;
@@ -1382,15 +1376,8 @@ $bubbles-keyboard-fade: string.unquote("(var(--bubbles-scrollable-fade-bottom) -
 	transition: transform var(--transition-standard-out);
 
   #column-center & {
-    // Docked-left range: counter #column-center's centring shift so the scroll
-    // area reaches the real edges — the page edge when the right column is
-    // closed/floating, or the docked right column's inner edge when it's shown.
     @include respond-to(no-floating-left-sidebar) {
-      inset-inline: calc((var(--folders-sidebar-offset) + var(--left-column-width) - var(--page-chats-padding)) / 2);
-
-      body.is-right-column-shown:not(.right-column-floats) & {
-        inset-inline: calc((var(--folders-sidebar-offset) + var(--left-column-width) + var(--right-column-width)) / 2);
-      }
+      inset-inline: 0;
     }
   }
 
@@ -1567,7 +1554,7 @@ $bubbles-keyboard-fade: string.unquote("(var(--bubbles-scrollable-fade-bottom) -
 	// * numbers it stood off the input (a call's or a player's bar over the topbar) or under it
 	min-height: calc(100% - var(--bubbles-padding-height));
 	justify-content: flex-end;
-	max-width: calc(var(--chat-width) - var(--chat-bubbles-padding) * 2);
+	max-width: calc(var(--chat-width) - var(--chat-column-gutter) * 2 - var(--chat-bubbles-padding) * 2);
   box-sizing: content-box;
 
   // * what is laid out against it (no messages' placeholder), without a transform: one would take the outgoing

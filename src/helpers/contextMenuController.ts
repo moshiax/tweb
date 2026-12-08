@@ -24,6 +24,7 @@ type AdditionalMenuItem = {
 
 class ContextMenuController extends OverlayClickHandler {
   protected additionalMenus: AdditionalMenuItem[] = [];
+  private inlineRoot: HTMLElement;
   protected menuOpenTarget: HTMLElement;
   protected focusTrap: FocusTrap;
   protected focusedMenu: HTMLElement;
@@ -139,6 +140,25 @@ class ContextMenuController extends OverlayClickHandler {
     return !!this.element;
   }
 
+  public openInlineBtnMenu(element: HTMLElement) {
+    if(this.element) this.close();
+
+    this.element = this.inlineRoot = element;
+    this.realmDocument = element.ownerDocument;
+    this.realmWindow = (this.realmDocument.defaultView as Window & typeof globalThis) || window;
+    if(!IS_TOUCH_SUPPORTED) this.realmWindow.addEventListener('mousemove', this.onMouseMove);
+  }
+
+  public closeInlineBtnMenu(element: HTMLElement) {
+    if(this.inlineRoot !== element) return;
+
+    this.closeMenusByLevel(0);
+    this.realmWindow.removeEventListener('mousemove', this.onMouseMove);
+    this.inlineRoot = undefined;
+    this.element = undefined;
+    element.classList.remove('active');
+  }
+
   /** Set for one open: see {@link keepNextOpenOnMouseMove}. */
   private keepOpenOnMouseMove = false;
   private keepOpenTimeout: number;
@@ -177,6 +197,17 @@ class ContextMenuController extends OverlayClickHandler {
       const diffY = clientY >= rect.bottom ? clientY - rect.bottom : rect.top - clientY;
 
       return diffX >= distance || diffY >= distance;
+    }
+
+    if(this.inlineRoot && this.element === this.inlineRoot) {
+      for(const item of [...this.additionalMenus].reverse()) {
+        if(isFartherThan(item.triggerElement, 40) && isFartherThan(item.element, 40)) {
+          this.closeAndRemoveMenu(item);
+        } else {
+          break;
+        }
+      }
+      return;
     }
 
     for(const item of allMenus) {
@@ -220,6 +251,11 @@ class ContextMenuController extends OverlayClickHandler {
   }
 
   public close(e?: MouseEvent | TouchEvent) {
+    if(this.inlineRoot && this.element === this.inlineRoot) {
+      this.closeMenusByLevel(0);
+      return;
+    }
+
     if(e && (e.target as HTMLElement).classList.contains('btn-menu')) {
       return;
     }
@@ -271,6 +307,10 @@ class ContextMenuController extends OverlayClickHandler {
     triggerElement?: HTMLElement,
     activateFocus = !IS_TOUCH_SUPPORTED || !!triggerElement?.matches(':focus-visible')
   ) {
+    if(this.inlineRoot && this.inlineRoot !== element) {
+      this.closeInlineBtnMenu(this.inlineRoot);
+    }
+
     if(this.shouldApplyNight(triggerElement)) {
       element.classList.add('night');
     }

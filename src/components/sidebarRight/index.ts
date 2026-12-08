@@ -6,7 +6,7 @@ import {MOUNT_CLASS_TO} from '@config/debug';
 import {TabManagers} from '@lib/managers';
 import appNavigationController from '@components/appNavigationController';
 import rootScope from '@lib/rootScope';
-import {installColumnWidthsUpdater} from '@helpers/updateColumnWidths';
+import updateColumnWidths, {installColumnWidthsUpdater} from '@helpers/updateColumnWidths';
 import installColumnResize from '@helpers/installColumnResize';
 import animationIntersector from '@components/animationIntersector';
 import {APP_TABS, RIGHT_COLUMN_ACTIVE_CLASSNAME} from '@lib/appColumns';
@@ -158,6 +158,7 @@ export class AppSidebarRight extends SidebarSlider {
 
     this.sidebarEl.inert = true;
     document.body.classList.remove(RIGHT_COLUMN_ACTIVE_CLASSNAME);
+    updateColumnWidths();
     appNavigationController.removeByType('right');
     // The column is hidden with a transform (stays mounted), so pause any video
     // avatars playing inside it — the IntersectionObserver won't catch the move.
@@ -224,6 +225,7 @@ export class AppSidebarRight extends SidebarSlider {
     if(!enable) this.hide();
     else {
       document.body.classList.add(RIGHT_COLUMN_ACTIVE_CLASSNAME);
+      updateColumnWidths();
       this.sidebarEl.inert = false;
       if(!appNavigationController.findItemByType('right')) {
         this.pushNavigationItem(this.sharedMediaTab);

@@ -387,6 +387,12 @@ export const AppSettingsTab =
     getComponentModule: () => import('../sidebarLeft/tabs/settings')
   });
 
+export const AppMainMenuTab =
+  scaffoldSolidJSTab({
+    title: 'MultiAccount.More',
+    getComponentModule: () => import('../sidebarLeft/tabs/mainMenu')
+  });
+
 
 export type ExperimentalTabPayload = {
   animationData: PreloadedLottieAsset

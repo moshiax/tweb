@@ -48,7 +48,7 @@ $reduced-fade-out: 180ms;
     // Allocate the filtered surface during the popup's existing hidden frames, not mid-flight.
     visibility: visible;
     background: rgba(0, 0, 0, .65);
-    backdrop-filter: var(--blur-off, blur(8px));
+    backdrop-filter: none;
     opacity: 0;
     // Keep the filtered surface separate from the moving card for this popup's lifetime.
     will-change: opacity;

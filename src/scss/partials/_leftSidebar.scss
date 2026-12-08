@@ -192,7 +192,8 @@
 
     // * centred over the avatars: half of what the narrow column leaves beside it, less the header's padding
     body:not(.has-folders-sidebar) & .left-sidebar-burger {
-      margin-inline-start: calc((var(--sidebar-collapsed-width) - 2.5rem) / 2 - var(--header-padding-inline-start, 1rem));
+      width: var(--sidebar-collapsed-width);
+      margin-inline-start: calc(var(--sidebar-header-inline-padding) * -1);
     }
 
     #new-menu {
@@ -624,6 +625,16 @@
     align-items: center;
     justify-content: center;
 
+    @include respond-to(not-handhelds) {
+      body:not(.has-folders-sidebar) & {
+        margin-inline-start: calc(var(--sidebar-header-inline-padding) * -1);
+        width: calc(2.5rem + var(--sidebar-header-inline-padding));
+        align-self: stretch;
+        height: auto;
+      }
+
+    }
+
     @include respond-to(no-floating-left-sidebar) {
       body.has-folders-sidebar & {
         width: 0;
@@ -720,6 +731,45 @@
   }
 }
 
+.sidebar-main-menu-content {
+  position: static !important;
+  inset: auto !important;
+  width: 100% !important;
+  min-width: 0;
+  max-width: none;
+  max-height: none !important;
+  height: auto;
+  overflow: visible;
+  padding: .5rem 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+  transition: none;
+
+  &,
+  &-items {
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  .btn-menu-item {
+    min-height: 3rem;
+    height: auto;
+    margin: 0;
+    padding: .625rem 1rem;
+    border-radius: 0;
+    font-weight: var(--font-weight-normal);
+  }
+
+  hr {
+    margin: .5rem 0;
+  }
+}
+
 #folders-sidebar {
   .sidebar-tools-button-notifications {
     top: .5rem;
@@ -745,7 +795,7 @@
   .search-super {
     --super-offset: 1rem;
     --super-height: calc(var(--100vh-inset) - #{$header-height} - var(--super-offset));
-    top: 1rem;
+    top: 0;
 
     &-tabs-scrollable {
       flex: 0 0 auto;

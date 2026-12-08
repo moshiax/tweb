@@ -2,14 +2,37 @@
 
 .sidebar {
   &-header {
+    --sidebar-header-inline-padding: 1rem;
     background-color: transparent;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-inline: 1rem;
+    padding-inline: var(--sidebar-header-inline-padding);
     min-height: 3.5rem;
     flex: 0 0 auto;
     cursor: default;
+
+    &:not(.topbar) {
+      > .btn-icon {
+        align-self: stretch;
+        width: 3.5rem;
+        height: auto;
+        flex: 0 0 3.5rem;
+        padding: 0;
+      }
+
+      > .btn-icon:first-child {
+        margin-inline-start: calc(var(--sidebar-header-inline-padding) * -1);
+      }
+
+      > .btn-icon:last-child {
+        margin-inline-end: calc(var(--sidebar-header-inline-padding) * -1);
+      }
+
+      > .btn-icon + .btn-icon {
+        margin-inline-start: 0;
+      }
+    }
 
     @include animation-level(1) {
       transition: background-color var(--transition-standard-in);
@@ -20,7 +43,7 @@
     }
 
     @include respond-to(handhelds) {
-      padding-inline: .5rem;
+      --sidebar-header-inline-padding: .5rem;
     }
 
     &__rows {
