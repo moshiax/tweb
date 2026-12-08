@@ -1098,6 +1098,34 @@
 		// * only across: the send price stands above the composer's top edge
 		overflow-x: clip;
 
+    @include respond-to(handhelds) {
+      > .attach-file {
+        order: 1;
+      }
+
+      > .btn-send-container {
+        order: 2;
+      }
+
+      > .toggle-emoticons {
+        order: -1;
+      }
+
+      &.has-offset[data-offset="commands"].forwards > .toggle-emoticons {
+        margin-inline-start: var(--commands-total-size);
+      }
+
+      &.has-offset[data-offset="commands"].forwards > .attach-file {
+        transform: none;
+      }
+
+      &.has-offset[data-offset="commands"].forwards > .input-message-container {
+        --translateX: 0px;
+        margin-inline-end: 0;
+        transform: none;
+      }
+    }
+
     .new-message-bot-commands,
     .new-message-send-as-container {
       position: absolute;

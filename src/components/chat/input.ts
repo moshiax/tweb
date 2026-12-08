@@ -1779,7 +1779,7 @@ export default class ChatInput {
         container: this.attachMenu,
         buttonOptions: {noRipple: true},
         listenerSetter: this.listenerSetter,
-        direction: 'top-right',
+        direction: 'top-left',
         buttons: this.attachMenuButtons,
         onOpenBefore: this.excludeParts.attachMenu ? undefined : prepareAttachMenuButtons,
         onOpen: () => {

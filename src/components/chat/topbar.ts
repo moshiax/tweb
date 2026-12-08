@@ -1584,7 +1584,7 @@ export default class ChatTopbar {
       this.pinnedMessage,
       ...(this.plates?.all || [])
     ].filter(Boolean);
-    const TOPBAR_GAP = 8;
+    const TOPBAR_GAP = 0;
     const PLATE_DIVIDER = 1;
 
     const visible = containers.filter((container) => container.isVisible());

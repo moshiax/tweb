@@ -101,7 +101,9 @@ $menu-search-translateY: -#{$menu-height};
       --emoticons-bottom-offset: var(--page-chats-padding);
       --width: calc(100% + var(--page-chats-padding) * 2);
       max-width: none;
+      margin-top: 0;
       margin-inline: calc(-1 * var(--page-chats-padding));
+      border-radius: 0;
     }
   }
 
